@@ -18,7 +18,7 @@ export default function Home() {
         <h1>Track Your Applications & Resume Ratings</h1>
         <h2>Review your submissions and check AI-powered feeback</h2>
       </div>
-    </section>
+    
 
     {resumes.length > 0 && (
       <div className="resumes-section">
@@ -27,8 +27,9 @@ export default function Home() {
         <ResumeCard key={resume.id} resume={resume} />
               ))}
       </div>
+     
     )}
-
+    </section>
     
 
   </main>;
