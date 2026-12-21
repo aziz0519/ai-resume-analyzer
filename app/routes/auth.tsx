@@ -1,4 +1,4 @@
-import React from 'react'
+import { useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router';
 import { usePuterStore } from '~/lib/puter'
 
@@ -10,8 +10,19 @@ export const meta = () => ([
 const Auth = () => {
     const { isLoading, auth } = usePuterStore();
     const location = useLocation();
-    const next = location.search.split('next=')[1];
+    const next = new URLSearchParams(location.search).get('next');
     const navigate = useNavigate();
+
+    useEffect(() => {
+        if (isLoading || !auth.isAuthenticated) return;
+
+        let destination = '/';
+        if (next && /^\/(?![\/\\])/.test(next) && !/[\t\n\r\\]/.test(next)) {
+            const { pathname, search, hash } = new URL(next, window.location.origin);
+            if (!pathname.startsWith('//')) destination = pathname + search + hash;
+        }
+        navigate(destination, { replace: true });
+    }, [auth.isAuthenticated, isLoading, navigate, next]);
 
   return (
     <main className="bg-[url('/images/bg-auth.svg')] bg-cover min-h-screen flex items-center justify-center">
