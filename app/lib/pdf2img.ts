@@ -1,24 +1,16 @@
+import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+
 export interface PdfConversionResult {
     imageUrl: string;
     file: File | null;
     error?: string;
 }
 
-let pdfjsLib: any = null;
-let isLoading = false;
-let loadPromise: Promise<any> | null = null;
+let loadPromise: Promise<typeof import("pdfjs-dist")> | null = null;
 
-async function loadPdfJs(): Promise<any> {
-    if (pdfjsLib) return pdfjsLib;
-    if (loadPromise) return loadPromise;
-
-    isLoading = true;
-    // @ts-expect-error - pdfjs-dist/build/pdf.mjs is not a module
-    loadPromise = import("pdfjs-dist/build/pdf.mjs").then((lib) => {
-        // Set the worker source to use local file
-        lib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
-        pdfjsLib = lib;
-        isLoading = false;
+function loadPdfJs() {
+    loadPromise ??= import("pdfjs-dist").then((lib) => {
+        lib.GlobalWorkerOptions.workerSrc = workerUrl;
         return lib;
     });
 
@@ -47,7 +39,7 @@ export async function convertPdfToImage(
             context.imageSmoothingQuality = "high";
         }
 
-        await page.render({ canvasContext: context!, viewport }).promise;
+        await page.render({ canvas, canvasContext: context ?? undefined, viewport }).promise;
 
         return new Promise((resolve) => {
             canvas.toBlob(

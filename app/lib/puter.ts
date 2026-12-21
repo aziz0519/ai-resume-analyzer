@@ -34,7 +34,7 @@ declare global {
             kv: {
                 get: (key: string) => Promise<string | null>;
                 set: (key: string, value: string) => Promise<boolean>;
-                delete: (key: string) => Promise<boolean>;
+                del: (key: string) => Promise<boolean>;
                 list: (pattern: string, returnValues?: boolean) => Promise<string[]>;
                 flush: () => Promise<boolean>;
             };
@@ -100,6 +100,8 @@ const getPuter = (): typeof window.puter | null =>
     typeof window !== "undefined" && window.puter ? window.puter : null;
 
 export const usePuterStore = create<PuterStore>((set, get) => {
+    const getUser = () => get().auth.user;
+
     const setError = (msg: string) => {
         set({
             error: msg,
@@ -111,7 +113,7 @@ export const usePuterStore = create<PuterStore>((set, get) => {
                 signOut: get().auth.signOut,
                 refreshUser: get().auth.refreshUser,
                 checkAuthStatus: get().auth.checkAuthStatus,
-                getUser: get().auth.getUser,
+                getUser,
             },
         });
     };
@@ -137,7 +139,7 @@ export const usePuterStore = create<PuterStore>((set, get) => {
                         signOut: get().auth.signOut,
                         refreshUser: get().auth.refreshUser,
                         checkAuthStatus: get().auth.checkAuthStatus,
-                        getUser: () => user,
+                        getUser,
                     },
                     isLoading: false,
                 });
@@ -151,7 +153,7 @@ export const usePuterStore = create<PuterStore>((set, get) => {
                         signOut: get().auth.signOut,
                         refreshUser: get().auth.refreshUser,
                         checkAuthStatus: get().auth.checkAuthStatus,
-                        getUser: () => null,
+                        getUser,
                     },
                     isLoading: false,
                 });
@@ -202,7 +204,7 @@ export const usePuterStore = create<PuterStore>((set, get) => {
                     signOut: get().auth.signOut,
                     refreshUser: get().auth.refreshUser,
                     checkAuthStatus: get().auth.checkAuthStatus,
-                    getUser: () => null,
+                    getUser,
                 },
                 isLoading: false,
             });
@@ -231,7 +233,7 @@ export const usePuterStore = create<PuterStore>((set, get) => {
                     signOut: get().auth.signOut,
                     refreshUser: get().auth.refreshUser,
                     checkAuthStatus: get().auth.checkAuthStatus,
-                    getUser: () => user,
+                    getUser,
                 },
                 isLoading: false,
             });
@@ -387,7 +389,7 @@ export const usePuterStore = create<PuterStore>((set, get) => {
             setError("Puter.js not available");
             return;
         }
-        return puter.kv.delete(key);
+        return puter.kv.del(key);
     };
 
     const listKV = async (pattern: string, returnValues?: boolean) => {
@@ -422,7 +424,7 @@ export const usePuterStore = create<PuterStore>((set, get) => {
             signOut,
             refreshUser,
             checkAuthStatus,
-            getUser: () => get().auth.user,
+            getUser,
         },
         fs: {
             write: (path: string, data: string | File | Blob) => write(path, data),
