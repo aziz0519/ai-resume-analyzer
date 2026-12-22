@@ -12,43 +12,68 @@ export const meta = () => ([
 ])
 
 const resume = () => {
-  const { auth , isLoading, fs, kv} = usePuterStore();
+  const { auth, isLoading, puterReady, error: storeError, fs, kv } = usePuterStore();
+  const { isAuthenticated } = auth;
   const { id } = useParams();
   const [ imageUrl, setImageUrl ] = useState('');
   const [ resumeUrl, setResumeUrl ] = useState('');
   const [ feedback, setFeedback ] = useState< Feedback | null>(null);
+  const [ loadError, setLoadError ] = useState('');
   const navigate = useNavigate();
 
   useEffect(() => {
-    if(!isLoading && !auth.isAuthenticated) navigate (`/auth?next=/resume/${id}`)
-  }, [isLoading])
+    if (!isLoading && !storeError && !isAuthenticated) navigate(`/auth?next=/resume/${id}`);
+  }, [id, isLoading, storeError, isAuthenticated, navigate]);
 
   useEffect(() => {
-        const loadResume = async () => {
-            const resume = await kv.get(`resume:${id}`);
+    setImageUrl('');
+    setResumeUrl('');
+    setFeedback(null);
+    setLoadError('');
+    if (!puterReady || isLoading || !isAuthenticated || !id) return;
 
-            if(!resume) return;
+    let cancelled = false;
+    let pdfUrl: string | undefined;
+    let previewUrl: string | undefined;
 
-            const data = JSON.parse(resume);
-
-            const resumeBlob = await fs.read(data.resumePath);
-            if(!resumeBlob) return;
-
-            const pdfBlob = new Blob([resumeBlob], { type: 'application/pdf' });
-            const resumeUrl = URL.createObjectURL(pdfBlob);
-            setResumeUrl(resumeUrl);
-
-            const imageBlob = await fs.read(data.imagePath);
-            if(!imageBlob) return;
-            const imageUrl = URL.createObjectURL(imageBlob);
-            setImageUrl(imageUrl);
-
-            setFeedback(data.feedback);
-            console.log({resumeUrl, imageUrl, feedback: data.feedback });
+    const loadResume = async () => {
+      try {
+        const savedResume = await kv.get(`resume:${id}`);
+        if (cancelled) return;
+        if (!savedResume) {
+          setLoadError('Resume not found.');
+          return;
         }
 
-        loadResume();
-    }, [id]);
+        const data: Resume = JSON.parse(savedResume);
+        if (!data.feedback || !data.resumePath || !data.imagePath) {
+          throw new Error('Incomplete resume');
+        }
+
+        const [resumeBlob, imageBlob] = await Promise.all([
+          fs.read(data.resumePath),
+          fs.read(data.imagePath),
+        ]);
+        if (cancelled) return;
+        if (!resumeBlob || !imageBlob) throw new Error('Missing resume files');
+
+        pdfUrl = URL.createObjectURL(new Blob([resumeBlob], { type: 'application/pdf' }));
+        previewUrl = URL.createObjectURL(imageBlob);
+        setResumeUrl(pdfUrl);
+        setImageUrl(previewUrl);
+        setFeedback(data.feedback);
+      } catch {
+        if (!cancelled) setLoadError('Unable to load this resume.');
+      }
+    };
+
+    void loadResume();
+    return () => {
+      cancelled = true;
+      if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [id, puterReady, isLoading, isAuthenticated, fs, kv]);
 
 
   return (
@@ -81,8 +106,10 @@ const resume = () => {
               <ATS score={feedback.ATS.score || 0 } suggestions={feedback.ATS.tips || []} />
               <Details />
             </div>
+          ) : loadError || storeError ? (
+            <p role="alert">{loadError || 'Unable to load this resume.'}</p>
           ) : (
-            <img src="/images/resume-scan-2.gif" className="w-full" />
+            <img src="/images/resume-scan-2.gif" className="w-full" alt="Loading resume" />
           )}
         </section>
       </div>
