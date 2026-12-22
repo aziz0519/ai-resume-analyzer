@@ -1,42 +1,44 @@
-import React, { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router';
 import { usePuterStore } from '~/lib/puter'
 
 const WipeApp = () => {
-  const { auth, isLoading, error, clearError, fs, ai, kv } = usePuterStore();
+  const { auth, isLoading, puterReady, error, fs, kv } = usePuterStore();
   const navigate = useNavigate();
   const [ files, setFiles ] = useState<FSItem[]>([]);
 
-  const loadFiles = async () => {
-    const files = (await fs.readDir("./")) as FSItem[];
-    setFiles(files);
-  }
+  const loadFiles = useCallback(async () => {
+    const files = await fs.readDir("./");
+    setFiles(files ?? []);
+  }, [fs]);
 
   useEffect(() => {
-    loadFiles()
-  },[])
+    if (puterReady && !isLoading && auth.isAuthenticated) {
+      void loadFiles();
+    }
+  }, [auth.isAuthenticated, isLoading, loadFiles, puterReady]);
 
   useEffect(() => {
     if (!isLoading && !auth.isAuthenticated) {
       navigate("/auth?next=/wipe")
     }
-  },[isLoading])
+  }, [auth.isAuthenticated, isLoading, navigate]);
 
   const handleDelete = async () => {
-    files.forEach(async (file) => {
-      await fs.delete(file.path);
-    })
+    await Promise.all(files.map((file) => fs.delete(file.path)));
     await kv.flush();
-    loadFiles();
+    await loadFiles();
   };
 
-  if (!isLoading) {
+  if (isLoading) {
     return <div>Loading...</div>;
   }
 
   if (error) {
     return <div>Error {error}</div>
   }
+  if (!puterReady || !auth.isAuthenticated) return null;
+
   return (
     <div>
       Authenticated as: {auth.user?.username}

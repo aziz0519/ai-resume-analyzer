@@ -15,18 +15,20 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export default function Home() {
-  const { auth, kv } = usePuterStore();
+  const { auth, isLoading, puterReady, kv } = usePuterStore();
   const navigate = useNavigate();
   const [resumes, setResumes] = useState<Resume[]>([]);
   const [loadingResumes, setLoadingResumes] = useState(false);
 
   useEffect(() => {
-    if (!auth.isAuthenticated) {
+    if (!isLoading && !auth.isAuthenticated) {
       navigate('/auth?next=/', { replace: true });
     }
-  }, [auth.isAuthenticated]);
+  }, [auth.isAuthenticated, isLoading, navigate]);
 
   useEffect(() => {
+    if (!puterReady || isLoading || !auth.isAuthenticated) return;
+
     const loadResumes = async () => {
       setLoadingResumes(true);
 
@@ -40,7 +42,7 @@ export default function Home() {
       
     }
     loadResumes();
-  },[])
+  }, [auth.isAuthenticated, isLoading, kv, puterReady]);
 
   return <main className="bg-[url('/images/bg-main.svg')] bg-cover">
     <Navbar/>
