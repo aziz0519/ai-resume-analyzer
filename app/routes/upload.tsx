@@ -104,7 +104,7 @@ const upload = () => {
                     <form id='upload-form' >
                         <div className='form-div'>
                             <label htmlFor='company-name'>Company Name</label>
-                            <input type="text" name="job-title" placeholder='Company name' id="company-name" />
+                            <input type="text" name="company-name" placeholder='Company name' id="company-name" />
                         </div>
                         <div className='form-div'>
                             <label htmlFor='job-title'>Job Title</label>
