@@ -116,7 +116,7 @@ const upload = () => {
                         </div>
                         <div className='form-div'>
                             <label htmlFor='upload'>Upload</label>
-                            <FileUploader />
+                            <FileUploader onFileSelect={handleFileSelect} />
                         </div>
                         <button className='primary-button' type='submit'>
                             Analyze Resume
