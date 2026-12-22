@@ -1,9 +1,42 @@
-import React from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 
-const ScoreGauge = () => {
+const ScoreGauge = ({ score = 75 } : { score: number }) => {
+  const [ pathLength, setPathLength ] = useState(0);
+  const pathRef = useRef<SVGPathElement>(null);
+
+  const percentage = score / 100;
+
+  useEffect(() => {
+    if (pathRef.current) {
+      setPathLength(pathRef.current.getTotalLength());
+    }
+  }, [])
+
   return (
-    <div>
-      
+    <div className='flex flex-col items-center'>
+      <div className='relative w-40 h-20'>
+        <svg viewBox='0 0 100 50' className='w-full h-full'>
+          <defs>
+            <linearGradient
+            id="gaugeGradient"
+            x1="0%"
+            y1="0%"
+            x2="100%"
+            y2="0%"
+            >
+              <stop offset="0%" stopColor='#a78bfa' />
+              <stop offset="100%" stopColor='#fca5a5' />
+            </linearGradient>
+            <path
+            d="M10,50 A40,40 0 0,1 90,50"
+            fill="none"
+            stroke="#e5e7eb"
+            strokeWidth="10"
+            strokeLinecap='round'
+             />
+          </defs>
+        </svg>
+      </div>
     </div>
   )
 }
