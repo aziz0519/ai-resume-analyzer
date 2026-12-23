@@ -12,6 +12,7 @@ const upload = () => {
   const navigate = useNavigate();
   const [ isProcessing, setIsProcessing ] = useState(false);
   const [ statusText, setStatusText ] = useState('');
+  const [ errorMessage, setErrorMessage ] = useState('');
   const [ file, setFile ] = useState<File | null>(null);
 
   const handleFileSelect = (file: File | null) => (
@@ -19,67 +20,86 @@ const upload = () => {
   )
 
   const handleAnalyze = async ({ companyName, jobTitle, jobDescription, file }: { companyName: string, jobTitle: string, jobDescription: string, file: File }) => {
-
     setIsProcessing(true);
+    setErrorMessage('');
+    const uploadedPaths: string[] = [];
+    let resumeSaved = false;
 
-    setStatusText('Uploading the file... ');
-    const uploadedFile = await fs.upload([file]);
-    if(!uploadedFile) return setStatusText('Error: Failed to upload file');
+    try {
+      setStatusText('Uploading the file...');
+      const uploadedFile = await fs.upload([file]);
+      if (!uploadedFile) throw new Error('Failed to upload the resume.');
+      uploadedPaths.push(uploadedFile.path);
 
-    setStatusText('Converting to image... ');
-    const imageFile = await convertPdfToImage(file);
-    if(!imageFile.file) return setStatusText('Error: Failed to convert PDF to image');
+      setStatusText('Converting to image...');
+      const imageFile = await convertPdfToImage(file);
+      if (!imageFile.file) {
+        throw new Error(imageFile.error || 'Failed to convert the PDF to an image.');
+      }
 
-    setStatusText('Converting to image... ');
-    const uploadedImage = await fs.upload([imageFile.file]);
-    if(!uploadedImage) return setStatusText('Error: Failed to upload image');
+      const uploadedImage = await fs.upload([imageFile.file]);
+      if (!uploadedImage) throw new Error('Failed to upload the resume preview.');
+      uploadedPaths.push(uploadedImage.path);
 
-    setStatusText('Preparing data... ');
-    const uuid = generateUUID();
-    const data = {
+      setStatusText('Analyzing...');
+      const response = await ai.feedback(
+        uploadedFile.path,
+        prepareInstructions({ jobTitle, jobDescription })
+      );
+      if (!response) throw new Error('Failed to analyze the resume.');
+
+      const feedbackText = typeof response.message.content === 'string'
+        ? response.message.content
+        : response.message.content[0]?.text;
+      if (!feedbackText) throw new Error('The analysis returned no feedback.');
+
+      const uuid = generateUUID();
+      const data: Resume = {
         id: uuid,
         resumePath: uploadedFile.path,
         imagePath: uploadedImage.path,
-        companyName, jobTitle, jobDescription,
-        feedback: '',
+        companyName,
+        jobTitle,
+        feedback: JSON.parse(feedbackText) as Feedback,
+      };
+
+      setStatusText('Saving analysis...');
+      const saved = await kv.set(`resume:${uuid}`, JSON.stringify(data));
+      if (!saved) throw new Error('Failed to save the analysis.');
+      resumeSaved = true;
+
+      setStatusText('Analysis complete, redirecting...');
+      navigate(`/resume/${uuid}`);
+    } catch (error) {
+      let message = error instanceof Error ? error.message : 'Resume analysis failed.';
+      if (!resumeSaved && uploadedPaths.length > 0) {
+        const cleanupResults = await Promise.allSettled(
+          uploadedPaths.map((path) => fs.delete(path))
+        );
+        if (cleanupResults.some((result) => result.status === 'rejected')) {
+          message += ' Some uploaded files could not be removed.';
+        }
+      }
+      setErrorMessage(message);
+    } finally {
+      setIsProcessing(false);
     }
-
-    await kv.set(`resume:${uuid}`, JSON.stringify(data));
-
-    setStatusText('Analyzing ...');
-
-    const feedback = await ai.feedback(
-        uploadedFile.path,
-        prepareInstructions({ jobTitle, jobDescription })
-
-    )
-    if (!feedback) return setStatusText('Error: Failed to analyze resume');
-
-    const feedbackText = typeof feedback.message.content === 'string'
-        ? feedback.message.content
-        : feedback.message.content[0].text
-
-    data.feedback = JSON.parse(feedbackText);
-    await kv.set(`resume:${uuid}`, JSON.stringify(data));
-    setStatusText('Analysis complete, redirecting... ');
-    console.log(data);
-    navigate(`/resume/${uuid}`);
-
   }
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const form = e.currentTarget.closest('form');
-    if(!form) return;
-    const formData = new FormData(form);
+    const formData = new FormData(e.currentTarget);
 
     const companyName = formData.get('company-name') as string;
     const jobTitle = formData.get('job-title') as string;
     const jobDescription = formData.get('job-description') as string;
 
-    if(!file) return;
+    if (!file) {
+      setErrorMessage('Select a PDF resume before analyzing.');
+      return;
+    }
 
-    handleAnalyze({ companyName, jobTitle, jobDescription, file });
+    void handleAnalyze({ companyName, jobTitle, jobDescription, file });
   }
 
   
@@ -93,15 +113,16 @@ const upload = () => {
             {isProcessing ? (
                 <>
                     <h2>{statusText}</h2>
-                    <img src="/images/resume-scan.gif" className='w-full' />
+                    <img src="/images/resume-scan.gif" className='w-full' alt="Analyzing resume" />
                 </>
               
                 ) : (
                     <h2>Drop your resume for an ATS score and improvement tips</h2>
 
                 )}
+                {errorMessage && <p role="alert">{errorMessage}</p>}
                 {!isProcessing && (
-                    <form id='upload-form' >
+                    <form id='upload-form' onSubmit={handleSubmit}>
                         <div className='form-div'>
                             <label htmlFor='company-name'>Company Name</label>
                             <input type="text" name="company-name" placeholder='Company name' id="company-name" />
@@ -116,9 +137,9 @@ const upload = () => {
                         </div>
                         <div className='form-div'>
                             <label htmlFor='upload'>Upload</label>
-                            <FileUploader onFileSelect={handleFileSelect} />
+                            <FileUploader key={file?.name ?? 'no-file'} onFileSelect={handleFileSelect} />
                         </div>
-                        <button className='primary-button' type='submit'>
+                        <button className='primary-button' type='submit' disabled={isProcessing}>
                             Analyze Resume
                         </button>
                     </form>
