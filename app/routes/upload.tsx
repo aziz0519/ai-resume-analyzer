@@ -2,6 +2,7 @@ import React, { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router';
 import FileUploader from '~/components/FileUploader';
 import Navbar from '~/components/Navbar'
+import { isFeedback } from '~/lib/feedback';
 import { convertPdfToImage } from '~/lib/pdf2img';
 import { usePuterStore } from '~/lib/puter'
 import { generateUUID } from '~/lib/utils';
@@ -53,6 +54,9 @@ const upload = () => {
         : response.message.content[0]?.text;
       if (!feedbackText) throw new Error('The analysis returned no feedback.');
 
+      const feedback: unknown = JSON.parse(feedbackText);
+      if (!isFeedback(feedback)) throw new Error('The analysis returned invalid feedback. Please try again.');
+
       const uuid = generateUUID();
       const data: Resume = {
         id: uuid,
@@ -60,7 +64,7 @@ const upload = () => {
         imagePath: uploadedImage.path,
         companyName,
         jobTitle,
-        feedback: JSON.parse(feedbackText) as Feedback,
+        feedback,
       };
 
       setStatusText('Saving analysis...');
@@ -88,6 +92,8 @@ const upload = () => {
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (isProcessing) return;
+
     const formData = new FormData(e.currentTarget);
 
     const companyName = formData.get('company-name') as string;
@@ -121,30 +127,28 @@ const upload = () => {
 
                 )}
                 {errorMessage && <p role="alert">{errorMessage}</p>}
-                {!isProcessing && (
-                    <form id='upload-form' onSubmit={handleSubmit}>
-                        <div className='form-div'>
-                            <label htmlFor='company-name'>Company Name</label>
-                            <input type="text" name="company-name" placeholder='Company name' id="company-name" />
-                        </div>
-                        <div className='form-div'>
-                            <label htmlFor='job-title'>Job Title</label>
-                            <input type="text" name="job-title" placeholder='Job Title' id="job-title" />
-                        </div>
-                        <div className='form-div'>
-                            <label htmlFor='job-description'>Job Description</label>
-                            <textarea rows={5} name='job-description' placeholder='Job Description' id="job-description" />
-                        </div>
-                        <div className='form-div'>
-                            <label htmlFor='upload'>Upload</label>
-                            <FileUploader key={file?.name ?? 'no-file'} onFileSelect={handleFileSelect} />
-                        </div>
-                        <button className='primary-button' type='submit' disabled={isProcessing}>
-                            Analyze Resume
-                        </button>
-                    </form>
+                <form id='upload-form' onSubmit={handleSubmit} hidden={isProcessing}>
+                    <div className='form-div'>
+                        <label htmlFor='company-name'>Company Name</label>
+                        <input type="text" name="company-name" placeholder='Company name' id="company-name" />
+                    </div>
+                    <div className='form-div'>
+                        <label htmlFor='job-title'>Job Title</label>
+                        <input type="text" name="job-title" placeholder='Job Title' id="job-title" />
+                    </div>
+                    <div className='form-div'>
+                        <label htmlFor='job-description'>Job Description</label>
+                        <textarea rows={5} name='job-description' placeholder='Job Description' id="job-description" />
+                    </div>
+                    <div className='form-div'>
+                        <label htmlFor='upload'>Upload</label>
+                        <FileUploader key={file?.name ?? 'no-file'} onFileSelect={handleFileSelect} />
+                    </div>
+                    <button className='primary-button' type='submit' disabled={isProcessing}>
+                        Analyze Resume
+                    </button>
+                </form>
 
-                )}
         </div>
        </section>
     </main>
