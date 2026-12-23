@@ -112,7 +112,7 @@ const Details = ({ feedback } : { feedback: Feedback }) => {
           <AccordionHeader itemId='skills'>
             <CategoryHeader title="skills" categoryScore={feedback.skills.score}/>
           </AccordionHeader>
-           <AccordionContent itemId='skils'>
+           <AccordionContent itemId='skills'>
             <CategoryContent tips={feedback.skills.tips} />
            </AccordionContent>
         </AccordionItem>
