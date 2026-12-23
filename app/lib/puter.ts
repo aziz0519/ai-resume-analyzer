@@ -6,7 +6,7 @@ declare global {
             auth: {
                 getUser: () => Promise<PuterUser>;
                 isSignedIn: () => Promise<boolean>;
-                signIn: () => Promise<void>;
+                signIn: () => Promise<PuterSignInResult>;
                 signOut: () => Promise<void>;
             };
             fs: {
@@ -40,6 +40,18 @@ declare global {
             };
         };
     }
+}
+
+interface PuterSignInResult {
+    success: boolean;
+    error?: string;
+    msg?: string;
+}
+
+interface PuterAuthError {
+    error?: unknown;
+    message?: unknown;
+    msg?: unknown;
 }
 
 interface PuterStore {
@@ -98,6 +110,27 @@ interface PuterStore {
 
 const getPuter = (): typeof window.puter | null =>
     typeof window !== "undefined" && window.puter ? window.puter : null;
+
+const getErrorMessage = (error: unknown, fallback: string): string => {
+    if (error instanceof Error) return error.message;
+    if (typeof error === "string" && error.trim()) return error;
+    if (typeof error === "object" && error !== null) {
+        const details = error as PuterAuthError;
+        if (typeof details.msg === "string" && details.msg.trim()) {
+            if (
+                typeof details.error === "string" &&
+                details.error.trim() &&
+                !details.msg.toLowerCase().includes(details.error.toLowerCase())
+            ) {
+                return `${details.msg} (${details.error})`;
+            }
+            return details.msg;
+        }
+        if (typeof details.message === "string" && details.message.trim()) return details.message;
+        if (typeof details.error === "string" && details.error.trim()) return details.error;
+    }
+    return fallback;
+};
 
 export const usePuterStore = create<PuterStore>((set, get) => {
     const getUser = () => get().auth.user;
@@ -177,11 +210,14 @@ export const usePuterStore = create<PuterStore>((set, get) => {
         set({ isLoading: true, error: null });
 
         try {
-            await puter.auth.signIn();
+            const result = await puter.auth.signIn();
+            if (!result.success) {
+                setError(getErrorMessage(result, "Puter sign-in was not completed"));
+                return false;
+            }
             return await checkAuthStatus();
         } catch (err) {
-            const msg = err instanceof Error ? err.message : "Sign in failed";
-            setError(msg);
+            setError(getErrorMessage(err, "Sign in failed"));
             return false;
         }
     };
