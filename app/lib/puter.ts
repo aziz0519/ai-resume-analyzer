@@ -49,7 +49,7 @@ interface PuterStore {
     auth: {
         user: PuterUser | null;
         isAuthenticated: boolean;
-        signIn: () => Promise<void>;
+        signIn: () => Promise<boolean>;
         signOut: () => Promise<void>;
         refreshUser: () => Promise<void>;
         checkAuthStatus: () => Promise<boolean>;
@@ -167,21 +167,22 @@ export const usePuterStore = create<PuterStore>((set, get) => {
         }
     };
 
-    const signIn = async (): Promise<void> => {
+    const signIn = async (): Promise<boolean> => {
         const puter = getPuter();
         if (!puter) {
             setError("Puter.js not available");
-            return;
+            return false;
         }
 
         set({ isLoading: true, error: null });
 
         try {
             await puter.auth.signIn();
-            await checkAuthStatus();
+            return await checkAuthStatus();
         } catch (err) {
             const msg = err instanceof Error ? err.message : "Sign in failed";
             setError(msg);
+            return false;
         }
     };
 

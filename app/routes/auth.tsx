@@ -2,27 +2,36 @@ import { useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router';
 import { usePuterStore } from '~/lib/puter'
 
+const getDestination = (next: string | null) => {
+    if (next && /^\/(?![\/\\])/.test(next) && !/[\t\n\r\\]/.test(next)) {
+        const { pathname, search, hash } = new URL(next, window.location.origin);
+        if (!pathname.startsWith('//')) return pathname + search + hash;
+    }
+
+    return '/';
+};
+
 export const meta = () => ([
     { title: 'Resumind | Auth' },
     { name: 'description', content: 'Log into your account'}
 ])
 
 const Auth = () => {
-    const { isLoading, auth } = usePuterStore();
+    const { isLoading, error, auth } = usePuterStore();
     const location = useLocation();
     const next = new URLSearchParams(location.search).get('next');
     const navigate = useNavigate();
 
     useEffect(() => {
         if (isLoading || !auth.isAuthenticated) return;
-
-        let destination = '/';
-        if (next && /^\/(?![\/\\])/.test(next) && !/[\t\n\r\\]/.test(next)) {
-            const { pathname, search, hash } = new URL(next, window.location.origin);
-            if (!pathname.startsWith('//')) destination = pathname + search + hash;
-        }
-        navigate(destination, { replace: true });
+        navigate(getDestination(next), { replace: true });
     }, [auth.isAuthenticated, isLoading, navigate, next]);
+
+    const handleSignIn = async () => {
+        if (await auth.signIn()) {
+            window.location.replace(getDestination(next));
+        }
+    };
 
   return (
     <main className="bg-[url('/images/bg-auth.svg')] bg-cover min-h-screen flex items-center justify-center">
@@ -45,7 +54,7 @@ const Auth = () => {
                                     <p>Log Out</p>
                                 </button>
                                 ) : (
-                                <button className='auth-button' onClick={auth.signIn}>
+                                <button className='auth-button' onClick={handleSignIn}>
                                     <p>Log In</p>
                                 </button>
                                     
@@ -53,6 +62,7 @@ const Auth = () => {
                         </>
                     )}
                 </div>
+                {error && <p role="alert">{error}</p>}
             </section>
         </div>
     </main>
