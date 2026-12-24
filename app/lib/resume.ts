@@ -70,6 +70,11 @@ export function getResumeStats(resumes: Resume[]): ResumeStats {
   };
 }
 
+const PUBLIC_ASSET_PREFIXES = ['/images/', '/resumes/'];
+
+export const isPublicAssetPath = (path: string): boolean =>
+  PUBLIC_ASSET_PREFIXES.some((prefix) => path.startsWith(prefix));
+
 export interface ResumeStore {
   kv: { delete: (key: string) => Promise<boolean | undefined> };
   fs: { delete: (path: string) => Promise<void> };
@@ -90,7 +95,7 @@ export async function deleteResume(
   }
 
   const paths = [...new Set([resume.resumePath, resume.imagePath])].filter(
-    (path) => path && !path.startsWith('/')
+    (path) => path && !isPublicAssetPath(path)
   );
   const results = await Promise.allSettled(paths.map((path) => store.fs.delete(path)));
   const failedFiles = paths.filter((_, index) => results[index].status === 'rejected');

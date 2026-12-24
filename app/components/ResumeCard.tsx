@@ -2,19 +2,18 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import ScoreCircle from './ScoreCircle'
 import { usePuterStore } from '~/lib/puter'
-
-const isPublicImage = (path: string) => path.startsWith('/images/');
+import { isPublicAssetPath } from '~/lib/resume';
 
 const ResumeCard = ({ resume, onDelete } : { resume: Resume; onDelete?: (resume: Resume) => Promise<void> }) => {
     const { id, companyName, jobTitle, feedback, imagePath } = resume;
     const fs = usePuterStore((state) => state.puterReady ? state.fs : null);
     const [resumeUrl, setResumeUrl] = useState('');
     const [isDeleting, setIsDeleting] = useState(false);
-    const previewUrl = isPublicImage(imagePath) ? imagePath : resumeUrl;
+    const previewUrl = isPublicAssetPath(imagePath) ? imagePath : resumeUrl;
 
     useEffect(() => {
         setResumeUrl('');
-        if (!fs || isPublicImage(imagePath)) return;
+        if (!fs || isPublicAssetPath(imagePath)) return;
 
         let cancelled = false;
         let objectUrl: string | undefined;

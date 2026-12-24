@@ -110,6 +110,41 @@ test('deleteResume skips public asset paths', async () => {
   assert.deepEqual(deletedPaths, ['resume.pdf']);
 });
 
+test('deleteResume deletes absolute Puter FS paths', async () => {
+  const deletedPaths = [];
+  const store = {
+    kv: { delete: async () => true },
+    fs: { delete: async (path) => { deletedPaths.push(path); } },
+  };
+  const result = await deleteResume(
+    {
+      id: 'abc',
+      resumePath: '/user/AppData/app-1/resume.pdf',
+      imagePath: '/user/AppData/app-1/preview.png',
+    },
+    store
+  );
+  assert.deepEqual(result, { deleted: true, failedFiles: [] });
+  assert.deepEqual(deletedPaths, [
+    '/user/AppData/app-1/resume.pdf',
+    '/user/AppData/app-1/preview.png',
+  ]);
+});
+
+test('deleteResume skips public mock resume paths', async () => {
+  const deletedPaths = [];
+  const store = {
+    kv: { delete: async () => true },
+    fs: { delete: async (path) => { deletedPaths.push(path); } },
+  };
+  const result = await deleteResume(
+    { id: 'abc', resumePath: '/resumes/resume-1.pdf', imagePath: '/images/resume_01.png' },
+    store
+  );
+  assert.deepEqual(result, { deleted: true, failedFiles: [] });
+  assert.deepEqual(deletedPaths, []);
+});
+
 test('deleteResume reports failed file deletions after a successful KV delete', async () => {
   const store = {
     kv: { delete: async () => true },
