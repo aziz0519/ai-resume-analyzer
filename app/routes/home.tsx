@@ -3,9 +3,9 @@ import type { Route } from "./+types/home";
 import { resumes } from "../../constants";
 import ResumeCard from "~/components/ResumeCard";
 import { usePuterStore } from "~/lib/puter";
-import { deleteResume } from "~/lib/resume";
+import { deleteResume, getResumeStats } from "~/lib/resume";
 import { Link, useNavigate } from "react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { setLayerDimensions } from "pdfjs-dist";
 
 export function meta({}: Route.MetaArgs) {
@@ -46,6 +46,8 @@ export default function Home() {
     loadResumes();
   }, [auth.isAuthenticated, isLoading, kv, puterReady]);
 
+  const stats = useMemo(() => getResumeStats(resumes), [resumes]);
+
   const handleDelete = async (resume: Resume) => {
     setDeleteError('');
     try {
@@ -77,6 +79,22 @@ export default function Home() {
       {loadingResumes && (
         <div className="flex flex-col items-center justify-center">
           <img src="/images/resume-scan-2.gif" className="w-50" />
+        </div>
+      )}
+      {!loadingResumes && resumes.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full max-w-[1200px]">
+          <div className="bg-white rounded-2xl shadow-md p-6 text-center">
+            <p className="text-sm text-gray-500">Total Resumes</p>
+            <p className="text-3xl font-bold">{stats.total}</p>
+          </div>
+          <div className="bg-white rounded-2xl shadow-md p-6 text-center">
+            <p className="text-sm text-gray-500">Average Score</p>
+            <p className="text-3xl font-bold">{stats.averageScore}/100</p>
+          </div>
+          <div className="bg-white rounded-2xl shadow-md p-6 text-center">
+            <p className="text-sm text-gray-500">Best Score</p>
+            <p className="text-3xl font-bold">{stats.bestScore}/100</p>
+          </div>
         </div>
       )}
       {deleteError && <p role="alert">{deleteError}</p>}
