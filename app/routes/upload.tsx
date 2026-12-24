@@ -65,6 +65,7 @@ const upload = () => {
         companyName,
         jobTitle,
         feedback,
+        createdAt: new Date().toISOString(),
       };
 
       setStatusText('Saving analysis...');
