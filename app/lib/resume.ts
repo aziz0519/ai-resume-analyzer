@@ -69,3 +69,31 @@ export function getResumeStats(resumes: Resume[]): ResumeStats {
     bestScore: Math.max(...scores),
   };
 }
+
+export interface ResumeStore {
+  kv: { delete: (key: string) => Promise<boolean | undefined> };
+  fs: { delete: (path: string) => Promise<void> };
+}
+
+export interface DeleteResumeResult {
+  deleted: boolean;
+  failedFiles: string[];
+}
+
+export async function deleteResume(
+  resume: Pick<Resume, 'id' | 'resumePath' | 'imagePath'>,
+  store: ResumeStore
+): Promise<DeleteResumeResult> {
+  const deleted = await store.kv.delete(`resume:${resume.id}`);
+  if (!deleted) {
+    return { deleted: false, failedFiles: [] };
+  }
+
+  const paths = [...new Set([resume.resumePath, resume.imagePath])].filter(
+    (path) => path && !path.startsWith('/')
+  );
+  const results = await Promise.allSettled(paths.map((path) => store.fs.delete(path)));
+  const failedFiles = paths.filter((_, index) => results[index].status === 'rejected');
+
+  return { deleted: true, failedFiles };
+}
