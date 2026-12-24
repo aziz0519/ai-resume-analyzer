@@ -68,7 +68,7 @@ test('getResumeStats returns zeros for an empty list and totals for a populated 
   assert.deepEqual(getResumeStats(resumes), { total: 3, averageScore: 70, bestScore: 85 });
 });
 
-test('deleteResume deletes the KV record before files and reports success', async () => {
+test('deleteResume deletes files before the KV record and reports success', async () => {
   const calls = [];
   const store = {
     kv: { delete: async (key) => { calls.push(`kv:${key}`); return true; } },
@@ -79,21 +79,25 @@ test('deleteResume deletes the KV record before files and reports success', asyn
     store
   );
   assert.deepEqual(result, { deleted: true, failedFiles: [] });
-  assert.deepEqual(calls, ['kv:resume:abc', 'fs:resume.pdf', 'fs:preview.png']);
+  assert.deepEqual(calls, ['fs:resume.pdf', 'fs:preview.png', 'kv:resume:abc']);
 });
 
-test('deleteResume keeps files when the KV delete fails', async () => {
-  let fsCalled = false;
+test('deleteResume keeps the KV record when a file delete fails', async () => {
+  let kvCalled = false;
   const store = {
-    kv: { delete: async () => false },
-    fs: { delete: async () => { fsCalled = true; } },
+    kv: { delete: async () => { kvCalled = true; return true; } },
+    fs: {
+      delete: async (path) => {
+        if (path === 'resume.pdf') throw new Error('nope');
+      },
+    },
   };
   const result = await deleteResume(
     { id: 'abc', resumePath: 'resume.pdf', imagePath: 'preview.png' },
     store
   );
-  assert.deepEqual(result, { deleted: false, failedFiles: [] });
-  assert.equal(fsCalled, false);
+  assert.deepEqual(result, { deleted: false, failedFiles: ['resume.pdf'] });
+  assert.equal(kvCalled, false);
 });
 
 test('deleteResume skips public asset paths', async () => {
@@ -145,20 +149,18 @@ test('deleteResume skips public mock resume paths', async () => {
   assert.deepEqual(deletedPaths, []);
 });
 
-test('deleteResume reports failed file deletions after a successful KV delete', async () => {
+test('deleteResume returns deleted false when the KV delete fails after files are deleted', async () => {
+  let fsCalled = false;
   const store = {
-    kv: { delete: async () => true },
-    fs: {
-      delete: async (path) => {
-        if (path === 'resume.pdf') throw new Error('nope');
-      },
-    },
+    kv: { delete: async () => false },
+    fs: { delete: async () => { fsCalled = true; } },
   };
   const result = await deleteResume(
     { id: 'abc', resumePath: 'resume.pdf', imagePath: 'preview.png' },
     store
   );
-  assert.deepEqual(result, { deleted: true, failedFiles: ['resume.pdf'] });
+  assert.deepEqual(result, { deleted: false, failedFiles: [] });
+  assert.equal(fsCalled, true);
 });
 
 test('deleteResume propagates KV delete errors', async () => {

@@ -60,13 +60,14 @@ export default function Home() {
     try {
       const result = await deleteResume(resume, { kv, fs });
       if (!result.deleted) {
-        setDeleteError('Failed to delete the resume. Please try again.');
+        setDeleteError(
+          result.failedFiles.length > 0
+            ? 'Failed to delete the resume files. Please try again.'
+            : 'Failed to delete the resume. Please try again.'
+        );
         return;
       }
       setResumes((prev) => prev.filter((item) => item.id !== resume.id));
-      if (result.failedFiles.length > 0) {
-        setDeleteError('Resume removed, but some stored files could not be deleted.');
-      }
     } catch {
       setDeleteError('Failed to delete the resume. Please try again.');
     }

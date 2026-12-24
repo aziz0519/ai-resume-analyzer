@@ -89,16 +89,19 @@ export async function deleteResume(
   resume: Pick<Resume, 'id' | 'resumePath' | 'imagePath'>,
   store: ResumeStore
 ): Promise<DeleteResumeResult> {
-  const deleted = await store.kv.delete(`resume:${resume.id}`);
-  if (!deleted) {
-    return { deleted: false, failedFiles: [] };
-  }
-
   const paths = [...new Set([resume.resumePath, resume.imagePath])].filter(
     (path) => path && !isPublicAssetPath(path)
   );
   const results = await Promise.allSettled(paths.map((path) => store.fs.delete(path)));
   const failedFiles = paths.filter((_, index) => results[index].status === 'rejected');
+  if (failedFiles.length > 0) {
+    return { deleted: false, failedFiles };
+  }
 
-  return { deleted: true, failedFiles };
+  const deleted = await store.kv.delete(`resume:${resume.id}`);
+  if (!deleted) {
+    return { deleted: false, failedFiles: [] };
+  }
+
+  return { deleted: true, failedFiles: [] };
 }
