@@ -3,6 +3,7 @@ import type { Route } from "./+types/home";
 import { resumes } from "../../constants";
 import ResumeCard from "~/components/ResumeCard";
 import { usePuterStore } from "~/lib/puter";
+import { deleteResume } from "~/lib/resume";
 import { Link, useNavigate } from "react-router";
 import { useEffect, useState } from "react";
 import { setLayerDimensions } from "pdfjs-dist";
@@ -15,10 +16,11 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export default function Home() {
-  const { auth, isLoading, puterReady, kv } = usePuterStore();
+  const { auth, isLoading, puterReady, fs, kv } = usePuterStore();
   const navigate = useNavigate();
   const [resumes, setResumes] = useState<Resume[]>([]);
   const [loadingResumes, setLoadingResumes] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   useEffect(() => {
     if (!isLoading && !auth.isAuthenticated) {
@@ -44,6 +46,23 @@ export default function Home() {
     loadResumes();
   }, [auth.isAuthenticated, isLoading, kv, puterReady]);
 
+  const handleDelete = async (resume: Resume) => {
+    setDeleteError('');
+    try {
+      const result = await deleteResume(resume, { kv, fs });
+      if (!result.deleted) {
+        setDeleteError('Failed to delete the resume. Please try again.');
+        return;
+      }
+      setResumes((prev) => prev.filter((item) => item.id !== resume.id));
+      if (result.failedFiles.length > 0) {
+        setDeleteError('Resume removed, but some stored files could not be deleted.');
+      }
+    } catch {
+      setDeleteError('Failed to delete the resume. Please try again.');
+    }
+  };
+
   return <main className="bg-[url('/images/bg-main.svg')] bg-cover">
     <Navbar/>
     <section className="main-section">
@@ -60,13 +79,14 @@ export default function Home() {
           <img src="/images/resume-scan-2.gif" className="w-50" />
         </div>
       )}
+      {deleteError && <p role="alert">{deleteError}</p>}
       
     
 
     {!loadingResumes && resumes.length > 0 && (
       <div className="resumes-section">
         {resumes.map((resume) => (
-        <ResumeCard key={resume.id} resume={resume} />
+        <ResumeCard key={resume.id} resume={resume} onDelete={handleDelete} />
               ))}
       </div>
     )}
